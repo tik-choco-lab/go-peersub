@@ -1,0 +1,69 @@
+package main
+
+import (
+	"bufio"
+	"fmt"
+	"log"
+	"os"
+	"strings"
+
+	"github.com/tik-choco-lab/go-peersub/pkg/peersub"
+)
+
+func main() {
+	if len(os.Args) < 2 {
+		fmt.Println("Usage: go run main.go <room-id>")
+		return
+	}
+	roomID := os.Args[1]
+
+	client, err := peersub.NewClient(roomID)
+	if err != nil {
+		log.Fatalf("Failed to create client: %v", err)
+	}
+	defer client.Close()
+
+	fmt.Printf("Joined room: %s\n", roomID)
+	fmt.Println("Type 'sub <topic>' to subscribe, 'pub <topic> <message>' to publish, or 'exit' to quit.")
+
+	client.Subscribe("chat", func(data []byte) {
+		fmt.Printf("\r[CHAT] %s\n> ", string(data))
+	})
+
+	scanner := bufio.NewScanner(os.Stdin)
+	fmt.Print("> ")
+	for scanner.Scan() {
+		line := scanner.Text()
+		parts := strings.SplitN(line, " ", 3)
+		if len(parts) == 0 {
+			continue
+		}
+
+		cmd := parts[0]
+		switch cmd {
+		case "exit":
+			return
+		case "sub":
+			if len(parts) < 2 {
+				fmt.Println("Usage: sub <topic>")
+				continue
+			}
+			topic := parts[1]
+			client.Subscribe(topic, func(data []byte) {
+				fmt.Printf("\r[%s] %s\n> ", topic, string(data))
+			})
+			fmt.Printf("Subscribed to %s\n", topic)
+		case "pub":
+			if len(parts) < 3 {
+				fmt.Println("Usage: pub <topic> <message>")
+				continue
+			}
+			topic := parts[1]
+			msg := parts[2]
+			client.Publish(topic, []byte(msg))
+		default:
+			fmt.Println("Unknown command")
+		}
+		fmt.Print("> ")
+	}
+}
