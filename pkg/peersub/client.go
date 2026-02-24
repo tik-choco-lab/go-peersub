@@ -14,7 +14,7 @@ type Client struct {
 	signalingURL string
 
 	mu    sync.RWMutex
-	peers map[string]*peerConn
+	rooms map[string]map[string]*peerConn // topic -> peerId -> peerConn
 	cache *cache
 	subs  map[string][]func([]byte)
 
@@ -29,30 +29,31 @@ func NewClient(roomId string) (*Client, error) {
 		roomId:       roomId,
 		selfId:       uuid.New().String(),
 		signalingURL: DefaultSignalingURL,
-		peers:        make(map[string]*peerConn),
+		rooms:        make(map[string]map[string]*peerConn),
 		cache:        newCache(),
 		subs:         make(map[string][]func([]byte)),
 		closed:       make(chan struct{}),
 		sigDialer:    websocket.DefaultDialer,
 	}
 
-	if err := c.connectSignaling(); err != nil {
-		return nil, err
-	}
-
-	go c.readSignaling()
 	go c.maintenance()
 
 	return c, nil
 }
 
 func (c *Client) Publish(topic string, data []byte) error {
+	if err := c.joinRoom(topic); err != nil {
+		return err
+	}
 	msg := NewMessage(topic, data, c.selfId)
 	c.broadcast(msg)
 	return nil
 }
 
 func (c *Client) Subscribe(topic string, handler func(data []byte)) error {
+	if err := c.joinRoom(topic); err != nil {
+		return err
+	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	c.subs[topic] = append(c.subs[topic], handler)
@@ -75,10 +76,12 @@ func (c *Client) maintenance() {
 func (c *Client) Close() {
 	close(c.closed)
 	c.mu.Lock()
-	for _, p := range c.peers {
-		p.pc.Close()
+	for _, peers := range c.rooms {
+		for _, p := range peers {
+			p.pc.Close()
+		}
 	}
-	c.peers = make(map[string]*peerConn)
+	c.rooms = make(map[string]map[string]*peerConn)
 	c.mu.Unlock()
 	c.sigMu.Lock()
 	if c.sigConn != nil {

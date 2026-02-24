@@ -33,10 +33,16 @@ func (c *Client) onMessageReceived(data []byte, fromPeerId string) {
 
 func (c *Client) broadcast(m Message, excludePeerIds ...string) {
 	data := m.Marshal()
-	c.mu.RLock()
-	defer c.mu.RUnlock()
+	sigRoomId := c.roomId + ":" + m.Topic
 
-	for id, p := range c.peers {
+	c.mu.RLock()
+	peers, ok := c.rooms[sigRoomId]
+	if !ok {
+		c.mu.RUnlock()
+		return
+	}
+	peerList := make([]*peerConn, 0, len(peers))
+	for id, p := range peers {
 		shouldExclude := false
 		for _, ex := range excludePeerIds {
 			if id == ex {
@@ -44,10 +50,13 @@ func (c *Client) broadcast(m Message, excludePeerIds ...string) {
 				break
 			}
 		}
-		if shouldExclude {
-			continue
+		if !shouldExclude {
+			peerList = append(peerList, p)
 		}
+	}
+	c.mu.RUnlock()
 
+	for _, p := range peerList {
 		if p.dc != nil && p.dc.ReadyState() == webrtc.DataChannelStateOpen {
 			p.dc.Send(data)
 		}

@@ -16,8 +16,8 @@ type peerConn struct {
 	mu     sync.Mutex
 }
 
-func (c *Client) initiateConnection(peerId string) {
-	pc, err := c.newPeerConnection(peerId)
+func (c *Client) initiateConnection(peerId string, roomId string) {
+	pc, err := c.newPeerConnection(peerId, roomId)
 	if err != nil {
 		log.Printf("Failed to create peer connection: %v", err)
 		return
@@ -33,7 +33,10 @@ func (c *Client) initiateConnection(peerId string) {
 	c.setupDataChannel(p, dc)
 
 	c.mu.Lock()
-	c.peers[peerId] = p
+	if _, ok := c.rooms[roomId]; !ok {
+		c.rooms[roomId] = make(map[string]*peerConn)
+	}
+	c.rooms[roomId][peerId] = p
 	c.mu.Unlock()
 
 	offer, err := pc.CreateOffer(nil)
@@ -47,20 +50,23 @@ func (c *Client) initiateConnection(peerId string) {
 		Type:       "offer",
 		SenderId:   c.selfId,
 		ReceiverId: peerId,
-		RoomId:     c.roomId,
+		RoomId:     roomId,
 		Data:       string(data),
 	})
 }
 
 func (c *Client) handleOffer(msg SignalingMessage) {
-	pc, err := c.newPeerConnection(msg.SenderId)
+	pc, err := c.newPeerConnection(msg.SenderId, msg.RoomId)
 	if err != nil {
 		return
 	}
 
 	p := &peerConn{pc: pc, id: msg.SenderId, client: c}
 	c.mu.Lock()
-	c.peers[msg.SenderId] = p
+	if _, ok := c.rooms[msg.RoomId]; !ok {
+		c.rooms[msg.RoomId] = make(map[string]*peerConn)
+	}
+	c.rooms[msg.RoomId][msg.SenderId] = p
 	c.mu.Unlock()
 
 	pc.OnDataChannel(func(dc *webrtc.DataChannel) {
@@ -81,14 +87,18 @@ func (c *Client) handleOffer(msg SignalingMessage) {
 		Type:       "answer",
 		SenderId:   c.selfId,
 		ReceiverId: msg.SenderId,
-		RoomId:     c.roomId,
+		RoomId:     msg.RoomId,
 		Data:       string(data),
 	})
 }
 
 func (c *Client) handleAnswer(msg SignalingMessage) {
 	c.mu.RLock()
-	p, ok := c.peers[msg.SenderId]
+	room, ok := c.rooms[msg.RoomId]
+	var p *peerConn
+	if ok {
+		p, ok = room[msg.SenderId]
+	}
 	c.mu.RUnlock()
 	if !ok {
 		return
@@ -101,7 +111,11 @@ func (c *Client) handleAnswer(msg SignalingMessage) {
 
 func (c *Client) handleCandidate(msg SignalingMessage) {
 	c.mu.RLock()
-	p, ok := c.peers[msg.SenderId]
+	room, ok := c.rooms[msg.RoomId]
+	var p *peerConn
+	if ok {
+		p, ok = room[msg.SenderId]
+	}
 	c.mu.RUnlock()
 	if !ok {
 		return
@@ -112,7 +126,7 @@ func (c *Client) handleCandidate(msg SignalingMessage) {
 	p.pc.AddICECandidate(candidate)
 }
 
-func (c *Client) newPeerConnection(peerId string) (*webrtc.PeerConnection, error) {
+func (c *Client) newPeerConnection(peerId string, roomId string) (*webrtc.PeerConnection, error) {
 	config := webrtc.Configuration{
 		ICEServers: []webrtc.ICEServer{
 			{URLs: []string{DefaultSTUNServer}},
@@ -132,7 +146,7 @@ func (c *Client) newPeerConnection(peerId string) (*webrtc.PeerConnection, error
 			Type:       "candidate",
 			SenderId:   c.selfId,
 			ReceiverId: peerId,
-			RoomId:     c.roomId,
+			RoomId:     roomId,
 			Data:       string(data),
 		})
 	})
@@ -140,7 +154,9 @@ func (c *Client) newPeerConnection(peerId string) (*webrtc.PeerConnection, error
 	pc.OnConnectionStateChange(func(s webrtc.PeerConnectionState) {
 		if s == webrtc.PeerConnectionStateDisconnected || s == webrtc.PeerConnectionStateFailed || s == webrtc.PeerConnectionStateClosed {
 			c.mu.Lock()
-			delete(c.peers, peerId)
+			if room, ok := c.rooms[roomId]; ok {
+				delete(room, peerId)
+			}
 			c.mu.Unlock()
 		}
 	})
