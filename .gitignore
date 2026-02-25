@@ -19,3 +19,4 @@ go.work.sum
 logs/
 bin/
 ref/
+*_test.go
