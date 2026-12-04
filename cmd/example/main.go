@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"log"
 	"os"
+	"sort"
 	"strings"
 	"unicode"
 
@@ -43,7 +44,7 @@ func nextField(s string) (field, rest string) {
 }
 
 // commandList is the list of valid commands shown in help and error output.
-const commandList = "sub <topic>, pub <topic> <message>, help, exit"
+const commandList = "sub <topic>, pub <topic> <message>, topics, help, exit"
 
 // helpText returns the text printed by the help command.
 func helpText() string {
@@ -69,6 +70,31 @@ func subscribeResultText(topic string, err error) string {
 	return fmt.Sprintf("Subscribed to %s", topic)
 }
 
+type subscriptions map[string]struct{}
+
+func (topics subscriptions) subscribe(topic string, register func() error) string {
+	if _, exists := topics[topic]; exists {
+		return fmt.Sprintf("Already subscribed to %s", topic)
+	}
+	err := register()
+	if err == nil {
+		topics[topic] = struct{}{}
+	}
+	return subscribeResultText(topic, err)
+}
+
+func (topics subscriptions) listText() string {
+	if len(topics) == 0 {
+		return "No active subscriptions"
+	}
+	names := make([]string, 0, len(topics))
+	for topic := range topics {
+		names = append(names, topic)
+	}
+	sort.Strings(names)
+	return "Subscribed topics: " + strings.Join(names, ", ")
+}
+
 func main() {
 	if len(os.Args) < 2 {
 		fmt.Fprintln(os.Stderr, "Usage: go run ./cmd/example <room-id>")
@@ -86,10 +112,13 @@ func main() {
 	fmt.Printf("Joined room: %s\n", roomID)
 	fmt.Println("Type 'sub <topic>' to subscribe, 'pub <topic> <message>' to publish, 'help' for commands, or 'exit' to quit.")
 
+	topics := make(subscriptions)
 	if err := client.Subscribe("chat", func(data []byte) {
 		fmt.Printf("\r[CHAT] %s\n> ", string(data))
 	}); err != nil {
 		fmt.Println(subscribeResultText("chat", err))
+	} else {
+		topics["chat"] = struct{}{}
 	}
 
 	scanner := bufio.NewScanner(os.Stdin)
@@ -107,16 +136,19 @@ func main() {
 			return
 		case "help":
 			fmt.Println(helpText())
+		case "topics":
+			fmt.Println(topics.listText())
 		case "sub":
 			if len(parts) < 2 || parts[1] == "" {
 				fmt.Println("Usage: sub <topic>")
 				continue
 			}
 			topic := parts[1]
-			err := client.Subscribe(topic, func(data []byte) {
-				fmt.Printf("\r[%s] %s\n> ", topic, string(data))
-			})
-			fmt.Println(subscribeResultText(topic, err))
+			fmt.Println(topics.subscribe(topic, func() error {
+				return client.Subscribe(topic, func(data []byte) {
+					fmt.Printf("\r[%s] %s\n> ", topic, string(data))
+				})
+			}))
 		case "pub":
 			if len(parts) < 3 || parts[1] == "" {
 				fmt.Println("Usage: pub <topic> <message>")

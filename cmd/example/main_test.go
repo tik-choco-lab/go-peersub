@@ -2,8 +2,45 @@ package main
 
 import (
 	"errors"
+	"strings"
 	"testing"
 )
+
+func TestSubscriptions(t *testing.T) {
+	topics := make(subscriptions)
+	if got := topics.listText(); got != "No active subscriptions" {
+		t.Errorf("empty list = %q", got)
+	}
+
+	connectionErr := errors.New("connection refused")
+	if got := topics.subscribe("news", func() error { return connectionErr }); got != subscribeResultText("news", connectionErr) {
+		t.Errorf("failed subscription = %q", got)
+	}
+	if len(topics) != 0 {
+		t.Fatal("failed subscription added a topic")
+	}
+
+	if got := topics.subscribe("news", func() error { return nil }); got != "Subscribed to news" {
+		t.Errorf("first subscription = %q", got)
+	}
+	if got := topics.subscribe("news", func() error {
+		t.Fatal("duplicate subscription registered a handler")
+		return nil
+	}); got != "Already subscribed to news" {
+		t.Errorf("duplicate subscription = %q", got)
+	}
+
+	topics.subscribe("chat", func() error { return nil })
+	if got := topics.listText(); got != "Subscribed topics: chat, news" {
+		t.Errorf("active list = %q", got)
+	}
+}
+
+func TestHelpTextIncludesTopics(t *testing.T) {
+	if got := helpText(); !strings.Contains(got, "topics") {
+		t.Errorf("help text omits topics: %q", got)
+	}
+}
 
 func TestResultText(t *testing.T) {
 	connectionErr := errors.New("connection refused")
