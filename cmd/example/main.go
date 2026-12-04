@@ -55,40 +55,15 @@ var commandHelp = map[string]struct {
 	usage   string
 	example string
 }{
-	"sub":    {"Usage: sub <topic>", "sub news"},
-	"pub":    {"Usage: pub <topic> <message>", "pub news hello"},
-	"topics": {"Usage: topics", "topics"},
-	"help":   {"Usage: help [command]", "help pub"},
-	"exit":   {"Usage: exit", "exit"},
-	"quit":   {"Usage: quit", "quit"},
+	"sub":    {"sub <topic>", "sub news"},
+	"pub":    {"pub <topic> <message>", "pub news hello"},
+	"topics": {"topics", "topics"},
+	"help":   {"help [command]", "help pub"},
+	"exit":   {"exit", "exit"},
+	"quit":   {"quit", "quit"},
 }
 
-// helpText returns the text printed by the help command.
-func helpText(args []string) string {
-	if len(args) > 0 {
-		if entry, ok := commandHelp[strings.ToLower(args[0])]; ok {
-			return entry.usage + "\nExample: " + entry.example
-		}
-		return unknownCommandTextWithPrefix(args[0], "help ")
-	}
-	return "Commands: " + commandList
-}
-
-// startupHintText returns the getting-started hint printed after joining a room.
-func startupHintText() string {
-	return "Open two terminals and start the CLI in both with the same room ID.\n" +
-		"In terminal 1, type 'sub news'.\n" +
-		"In terminal 2, type 'pub news hello'.\n" +
-		"Terminal 1 should show '[news] hello'.\n" +
-		"Type 'help' for all commands or 'exit' to quit."
-}
-
-// unknownCommandText returns the message printed for an unrecognized command.
-func unknownCommandText(cmd string) string {
-	return unknownCommandTextWithPrefix(cmd, "")
-}
-
-func unknownCommandTextWithPrefix(cmd, suggestionPrefix string) string {
+func (language cliLanguage) unknownCommandText(cmd, suggestionPrefix string) string {
 	const maxDistance = 2
 	closest, bestDistance := "", maxDistance+1
 	target := strings.ToLower(cmd)
@@ -97,11 +72,11 @@ func unknownCommandTextWithPrefix(cmd, suggestionPrefix string) string {
 			closest, bestDistance = candidate, distance
 		}
 	}
-	message := fmt.Sprintf("Unknown command %q.", cmd)
+	message := fmt.Sprintf(language.unknown, cmd)
 	if closest != "" {
-		message += fmt.Sprintf(" Did you mean %s%s?", suggestionPrefix, closest)
+		message += fmt.Sprintf(language.suggestion, suggestionPrefix+closest)
 	}
-	return message + " Commands: " + commandList
+	return message + " " + language.commands + commandList
 }
 
 // editDistance counts the fewest character insertions, deletions, or replacements.
@@ -130,18 +105,18 @@ func editDistance(input, command string) int {
 // validateArgs checks that a parsed command has the arguments it needs.
 // It returns a usage line and false when required arguments are missing.
 // Commands without required arguments, and unknown commands, are always ok.
-func validateArgs(parts []string) (usage string, ok bool) {
+func (language cliLanguage) validateArgs(parts []string) (usage string, ok bool) {
 	if len(parts) == 0 {
 		return "", true
 	}
 	switch parts[0] {
 	case "sub":
 		if len(parts) < 2 || parts[1] == "" {
-			return commandHelp["sub"].usage, false
+			return language.usage + commandHelp["sub"].usage, false
 		}
 	case "pub":
 		if len(parts) < 3 || parts[1] == "" || parts[2] == "" {
-			return commandHelp["pub"].usage, false
+			return language.usage + commandHelp["pub"].usage, false
 		}
 	}
 	return "", true
@@ -187,9 +162,10 @@ func (topics subscriptions) listText() string {
 }
 
 func main() {
+	language := selectLanguage(os.Getenv)
 	if len(os.Args) < 2 {
-		fmt.Fprintln(os.Stderr, "Usage: go run ./cmd/example <room-id>")
-		fmt.Fprintln(os.Stderr, "Example: go run ./cmd/example my-room")
+		fmt.Fprintln(os.Stderr, language.usage+"go run ./cmd/example <room-id>")
+		fmt.Fprintln(os.Stderr, language.example+"go run ./cmd/example my-room")
 		os.Exit(2)
 	}
 	roomID := os.Args[1]
@@ -201,7 +177,7 @@ func main() {
 	defer client.Close()
 
 	fmt.Printf("Joined room: %s\n", roomID)
-	fmt.Println(startupHintText())
+	fmt.Println(language.startupHintText())
 
 	topics := make(subscriptions)
 	if err := client.Subscribe("chat", func(data []byte) {
@@ -221,7 +197,7 @@ func main() {
 			continue
 		}
 
-		if usage, ok := validateArgs(parts); !ok {
+		if usage, ok := language.validateArgs(parts); !ok {
 			fmt.Println(usage)
 			fmt.Print("> ")
 			continue
@@ -232,7 +208,7 @@ func main() {
 		case "exit":
 			return
 		case "help":
-			fmt.Println(helpText(parts[1:]))
+			fmt.Println(language.helpText(parts[1:]))
 		case "topics":
 			fmt.Println(topics.listText())
 		case "sub":
@@ -248,7 +224,7 @@ func main() {
 			err := client.Publish(topic, []byte(msg))
 			fmt.Println(publishResultText(topic, err))
 		default:
-			fmt.Println(unknownCommandText(cmd))
+			fmt.Println(language.unknownCommandText(cmd, ""))
 		}
 		fmt.Print("> ")
 	}
