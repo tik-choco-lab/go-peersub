@@ -69,6 +69,7 @@ func helpText(args []string) string {
 		if entry, ok := commandHelp[strings.ToLower(args[0])]; ok {
 			return entry.usage + "\nExample: " + entry.example
 		}
+		return unknownCommandTextWithPrefix(args[0], "help ")
 	}
 	return "Commands: " + commandList
 }
@@ -84,18 +85,23 @@ func startupHintText() string {
 
 // unknownCommandText returns the message printed for an unrecognized command.
 func unknownCommandText(cmd string) string {
+	return unknownCommandTextWithPrefix(cmd, "")
+}
+
+func unknownCommandTextWithPrefix(cmd, suggestionPrefix string) string {
 	const maxDistance = 2
 	closest, bestDistance := "", maxDistance+1
+	target := strings.ToLower(cmd)
 	for _, candidate := range [...]string{"sub", "pub", "topics", "help", "exit"} {
-		if distance := editDistance(cmd, candidate); distance < bestDistance {
+		if distance := editDistance(target, candidate); distance < bestDistance {
 			closest, bestDistance = candidate, distance
 		}
 	}
 	message := fmt.Sprintf("Unknown command %q.", cmd)
 	if closest != "" {
-		message += fmt.Sprintf(" Did you mean %s?", closest)
+		message += fmt.Sprintf(" Did you mean %s%s?", suggestionPrefix, closest)
 	}
-	return message + " " + helpText(nil)
+	return message + " Commands: " + commandList
 }
 
 // editDistance counts the fewest character insertions, deletions, or replacements.

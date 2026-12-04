@@ -65,7 +65,8 @@ func TestHelpText(t *testing.T) {
 		{"help", fullList},
 		{"help pub", "Usage: pub <topic> <message>\nExample: pub news hello"},
 		{"help sub", "Usage: sub <topic>\nExample: sub news"},
-		{"help foo", fullList},
+		{"help pbu", `Unknown command "pbu". Did you mean help pub? ` + fullList},
+		{"help xyz", `Unknown command "xyz". ` + fullList},
 	} {
 		t.Run(tt.line, func(t *testing.T) {
 			if got := helpText(parseLine(tt.line)[1:]); got != tt.want {
