@@ -110,7 +110,7 @@ func (topics subscriptions) subscribe(topic string, register func() error) strin
 
 func (topics subscriptions) listText() string {
 	if len(topics) == 0 {
-		return "No active subscriptions"
+		return "No active subscriptions. Use 'sub <topic>' to subscribe."
 	}
 	names := make([]string, 0, len(topics))
 	for topic := range topics {
