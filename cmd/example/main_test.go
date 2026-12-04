@@ -13,10 +13,15 @@ func TestParseLineCommands(t *testing.T) {
 		want []string
 	}{
 		{"SUB news", []string{"sub", "news"}},
+		{"", nil},
+		{"   ", nil},
+		{"SUB  news", []string{"sub", "news"}},
 		{"Help", []string{"help"}},
 		{"quit", []string{"exit"}},
 		{"QUIT", []string{"exit"}},
 		{"pub News Hello", []string{"pub", "News", "Hello"}},
+		{"pub news  hello   world", []string{"pub", "news", "hello   world"}},
+		{"pub\tnews\thello\tworld", []string{"pub", "news", "hello\tworld"}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.line, func(t *testing.T) {
@@ -99,6 +104,22 @@ func TestLocalizedHelpSuggestions(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+func TestEditDistance(t *testing.T) {
+	for _, tt := range []struct {
+		input, command string
+		want           int
+	}{
+		{"pub", "pub", 0},
+		{"", "pub", 3},
+		{"pub", "", 3},
+		{"pbu", "pub", 2},
+	} {
+		if got := editDistance(tt.input, tt.command); got != tt.want {
+			t.Errorf("editDistance(%q, %q) = %d, want %d", tt.input, tt.command, got, tt.want)
+		}
 	}
 }
 
