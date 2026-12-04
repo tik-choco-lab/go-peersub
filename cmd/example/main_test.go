@@ -57,9 +57,21 @@ func TestSubscriptions(t *testing.T) {
 	}
 }
 
-func TestHelpTextIncludesTopics(t *testing.T) {
-	if got := helpText(); !strings.Contains(got, "topics") {
-		t.Errorf("help text omits topics: %q", got)
+func TestHelpText(t *testing.T) {
+	const fullList = "Commands: sub <topic>, pub <topic> <message>, topics, help, exit, quit"
+	for _, tt := range []struct {
+		line, want string
+	}{
+		{"help", fullList},
+		{"help pub", "Usage: pub <topic> <message>\nExample: pub news hello"},
+		{"help sub", "Usage: sub <topic>\nExample: sub news"},
+		{"help foo", fullList},
+	} {
+		t.Run(tt.line, func(t *testing.T) {
+			if got := helpText(parseLine(tt.line)[1:]); got != tt.want {
+				t.Errorf("help output = %q, want %q", got, tt.want)
+			}
+		})
 	}
 }
 

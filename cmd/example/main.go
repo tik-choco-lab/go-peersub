@@ -51,8 +51,25 @@ func nextField(s string) (field, rest string) {
 // commandList is the list of valid commands shown in help and error output.
 const commandList = "sub <topic>, pub <topic> <message>, topics, help, exit, quit"
 
+var commandHelp = map[string]struct {
+	usage   string
+	example string
+}{
+	"sub":    {"Usage: sub <topic>", "sub news"},
+	"pub":    {"Usage: pub <topic> <message>", "pub news hello"},
+	"topics": {"Usage: topics", "topics"},
+	"help":   {"Usage: help [command]", "help pub"},
+	"exit":   {"Usage: exit", "exit"},
+	"quit":   {"Usage: quit", "quit"},
+}
+
 // helpText returns the text printed by the help command.
-func helpText() string {
+func helpText(args []string) string {
+	if len(args) > 0 {
+		if entry, ok := commandHelp[strings.ToLower(args[0])]; ok {
+			return entry.usage + "\nExample: " + entry.example
+		}
+	}
 	return "Commands: " + commandList
 }
 
@@ -74,7 +91,7 @@ func unknownCommandText(cmd string) string {
 	if closest != "" {
 		message += fmt.Sprintf(" Did you mean %s?", closest)
 	}
-	return message + " " + helpText()
+	return message + " " + helpText(nil)
 }
 
 // editDistance counts the fewest character insertions, deletions, or replacements.
@@ -110,11 +127,11 @@ func validateArgs(parts []string) (usage string, ok bool) {
 	switch parts[0] {
 	case "sub":
 		if len(parts) < 2 || parts[1] == "" {
-			return "Usage: sub <topic>", false
+			return commandHelp["sub"].usage, false
 		}
 	case "pub":
 		if len(parts) < 3 || parts[1] == "" || parts[2] == "" {
-			return "Usage: pub <topic> <message>", false
+			return commandHelp["pub"].usage, false
 		}
 	}
 	return "", true
@@ -205,7 +222,7 @@ func main() {
 		case "exit":
 			return
 		case "help":
-			fmt.Println(helpText())
+			fmt.Println(helpText(parts[1:]))
 		case "topics":
 			fmt.Println(topics.listText())
 		case "sub":
