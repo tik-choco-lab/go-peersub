@@ -12,8 +12,9 @@ import (
 
 func main() {
 	if len(os.Args) < 2 {
-		fmt.Println("Usage: go run main.go <room-id>")
-		return
+		fmt.Fprintln(os.Stderr, "Usage: go run ./cmd/example <room-id>")
+		fmt.Fprintln(os.Stderr, "Example: go run ./cmd/example my-room")
+		os.Exit(2)
 	}
 	roomID := os.Args[1]
 
