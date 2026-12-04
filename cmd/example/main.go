@@ -6,18 +6,40 @@ import (
 	"log"
 	"os"
 	"strings"
+	"unicode"
 
 	"github.com/tik-choco-lab/go-peersub/pkg/peersub"
 )
 
 // parseLine splits an input line into a command and up to two arguments.
+// The command and topic are separated by any run of whitespace; the rest of
+// the line after the topic is kept as-is as the message.
 // It returns nil for a blank or whitespace-only line.
 func parseLine(line string) []string {
-	line = strings.TrimSpace(line)
-	if line == "" {
+	rest := strings.TrimSpace(line)
+	if rest == "" {
 		return nil
 	}
-	return strings.SplitN(line, " ", 3)
+	var parts []string
+	for len(parts) < 2 && rest != "" {
+		var field string
+		field, rest = nextField(rest)
+		parts = append(parts, field)
+	}
+	if rest != "" {
+		parts = append(parts, rest)
+	}
+	return parts
+}
+
+// nextField returns the first whitespace-delimited field of s and the
+// remainder with leading whitespace removed.
+func nextField(s string) (field, rest string) {
+	i := strings.IndexFunc(s, unicode.IsSpace)
+	if i < 0 {
+		return s, ""
+	}
+	return s[:i], strings.TrimLeftFunc(s[i:], unicode.IsSpace)
 }
 
 // commandList is the list of valid commands shown in help and error output.
@@ -70,7 +92,7 @@ func main() {
 		case "help":
 			fmt.Println(helpText())
 		case "sub":
-			if len(parts) < 2 {
+			if len(parts) < 2 || parts[1] == "" {
 				fmt.Println("Usage: sub <topic>")
 				continue
 			}
@@ -80,7 +102,7 @@ func main() {
 			})
 			fmt.Printf("Subscribed to %s\n", topic)
 		case "pub":
-			if len(parts) < 3 {
+			if len(parts) < 3 || parts[1] == "" {
 				fmt.Println("Usage: pub <topic> <message>")
 				continue
 			}
