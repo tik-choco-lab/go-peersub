@@ -20,6 +20,19 @@ func parseLine(line string) []string {
 	return strings.SplitN(line, " ", 3)
 }
 
+// commandList is the list of valid commands shown in help and error output.
+const commandList = "sub <topic>, pub <topic> <message>, help, exit"
+
+// helpText returns the text printed by the help command.
+func helpText() string {
+	return "Commands: " + commandList
+}
+
+// unknownCommandText returns the message printed for an unrecognized command.
+func unknownCommandText(cmd string) string {
+	return fmt.Sprintf("Unknown command %q. Commands: %s", cmd, commandList)
+}
+
 func main() {
 	if len(os.Args) < 2 {
 		fmt.Fprintln(os.Stderr, "Usage: go run ./cmd/example <room-id>")
@@ -35,7 +48,7 @@ func main() {
 	defer client.Close()
 
 	fmt.Printf("Joined room: %s\n", roomID)
-	fmt.Println("Type 'sub <topic>' to subscribe, 'pub <topic> <message>' to publish, or 'exit' to quit.")
+	fmt.Println("Type 'sub <topic>' to subscribe, 'pub <topic> <message>' to publish, 'help' for commands, or 'exit' to quit.")
 
 	client.Subscribe("chat", func(data []byte) {
 		fmt.Printf("\r[CHAT] %s\n> ", string(data))
@@ -52,8 +65,10 @@ func main() {
 
 		cmd := parts[0]
 		switch cmd {
-		case "exit":
+		case "exit", "quit":
 			return
+		case "help":
+			fmt.Println(helpText())
 		case "sub":
 			if len(parts) < 2 {
 				fmt.Println("Usage: sub <topic>")
@@ -73,7 +88,7 @@ func main() {
 			msg := parts[2]
 			client.Publish(topic, []byte(msg))
 		default:
-			fmt.Println("Unknown command")
+			fmt.Println(unknownCommandText(cmd))
 		}
 		fmt.Print("> ")
 	}
