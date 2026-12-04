@@ -66,6 +66,7 @@ func TestHelpText(t *testing.T) {
 		{"help pub", "Usage: pub <topic> <message>\nExample: pub news hello"},
 		{"help sub", "Usage: sub <topic>\nExample: sub news"},
 		{"help pbu", `Unknown command "pbu". Did you mean help pub? ` + fullList},
+		{"help ub", `Unknown command "ub". Did you mean help sub, help pub? ` + fullList},
 		{"help xyz", `Unknown command "xyz". ` + fullList},
 	} {
 		t.Run(tt.line, func(t *testing.T) {
@@ -84,6 +85,9 @@ func TestUnknownCommandText(t *testing.T) {
 		{"pbu", `Unknown command "pbu". Did you mean pub?`},
 		{"topic", `Unknown command "topic". Did you mean topics?`},
 		{"xyz", `Unknown command "xyz".`},
+		{"ub", `Unknown command "ub". Did you mean sub <topic>, pub <topic> <message>?`},
+		{"topcis", `Unknown command "topcis". Did you mean topics?`},
+		{"zzzzzz", `Unknown command "zzzzzz".`},
 	} {
 		want := tt.message + " Commands: " + commandList
 		if got := english.unknownCommandText(tt.cmd, ""); got != want {

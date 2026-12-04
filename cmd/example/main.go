@@ -65,16 +65,27 @@ var commandHelp = map[string]struct {
 
 func (language cliLanguage) unknownCommandText(cmd, suggestionPrefix string) string {
 	const maxDistance = 2
-	closest, bestDistance := "", maxDistance+1
+	var closest []string
+	bestDistance := maxDistance
 	target := strings.ToLower(cmd)
 	for _, candidate := range [...]string{"sub", "pub", "topics", "help", "exit"} {
-		if distance := editDistance(target, candidate); distance < bestDistance {
-			closest, bestDistance = candidate, distance
+		distance := editDistance(target, candidate)
+		if distance < bestDistance {
+			closest, bestDistance = closest[:0], distance
+		}
+		if distance == bestDistance {
+			closest = append(closest, candidate)
 		}
 	}
 	message := fmt.Sprintf(language.unknown, cmd)
-	if closest != "" {
-		message += fmt.Sprintf(language.suggestion, suggestionPrefix+closest)
+	if len(closest) > 0 {
+		for i, candidate := range closest {
+			if len(closest) > 1 && suggestionPrefix == "" {
+				candidate = commandHelp[candidate].usage
+			}
+			closest[i] = suggestionPrefix + candidate
+		}
+		message += fmt.Sprintf(language.suggestion, strings.Join(closest, ", "))
 	}
 	return message + " " + language.commands + commandList
 }
