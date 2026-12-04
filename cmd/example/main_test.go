@@ -68,7 +68,6 @@ func TestHelpText(t *testing.T) {
 		line, want string
 	}{
 		{"help", fullList},
-		{"help pub", "Usage: pub <topic> <message>\nExample: pub news hello"},
 		{"help sub", "Usage: sub <topic>\nExample: sub news"},
 		{"help pbu", `Unknown command "pbu". Did you mean help pub? ` + fullList},
 		{"help ub", `Unknown command "ub". Did you mean help sub, help pub? ` + fullList},
@@ -208,17 +207,18 @@ func TestValidateArgs(t *testing.T) {
 
 func TestLocalizedWalkthroughAndHelp(t *testing.T) {
 	for _, tt := range []struct {
-		name           string
-		env            map[string]string
-		hint, commands string
-		usage, example string
+		name                  string
+		env                   map[string]string
+		hint, commands        string
+		usage, example        string
+		room, topic, receiver string
 	}{
-		{"default", nil, "Open two terminals", "Commands: ", "Usage: ", "Example: "},
-		{"Japanese override", map[string]string{"PEERSUB_LANG": "ja", "LC_ALL": "zh_CN.UTF-8"}, "ターミナルを2つ開き", "コマンド: ", "使い方: ", "例: "},
-		{"Chinese locale", map[string]string{"LC_MESSAGES": "zh_CN.UTF-8", "LANG": "ja_JP.UTF-8"}, "打开两个终端", "命令: ", "用法: ", "示例: "},
-		{"Japanese locale", map[string]string{"LANG": "ja_JP.UTF-8"}, "ターミナルを2つ開き", "コマンド: ", "使い方: ", "例: "},
-		{"Chinese override", map[string]string{"PEERSUB_LANG": "zh-Hans"}, "打开两个终端", "命令: ", "用法: ", "示例: "},
-		{"unsupported override", map[string]string{"PEERSUB_LANG": "fr", "LANG": "ja"}, "Open two terminals", "Commands: ", "Usage: ", "Example: "},
+		{"default", nil, "Open two terminals", "Commands: ", "Usage: ", "Example: ", "same room ID", "same topic", "receiving terminal"},
+		{"Japanese override", map[string]string{"PEERSUB_LANG": "ja", "LC_ALL": "zh_CN.UTF-8"}, "ターミナルを2つ開き", "コマンド: ", "使い方: ", "例: ", "同じルームID", "同じトピック", "受信側のターミナル"},
+		{"Chinese locale", map[string]string{"LC_MESSAGES": "zh_CN.UTF-8", "LANG": "ja_JP.UTF-8"}, "打开两个终端", "命令: ", "用法: ", "示例: ", "相同的房间 ID", "相同的主题", "接收端"},
+		{"Japanese locale", map[string]string{"LANG": "ja_JP.UTF-8"}, "ターミナルを2つ開き", "コマンド: ", "使い方: ", "例: ", "同じルームID", "同じトピック", "受信側のターミナル"},
+		{"Chinese override", map[string]string{"PEERSUB_LANG": "zh-Hans"}, "打开两个终端", "命令: ", "用法: ", "示例: ", "相同的房间 ID", "相同的主题", "接收端"},
+		{"unsupported override", map[string]string{"PEERSUB_LANG": "fr", "LANG": "ja"}, "Open two terminals", "Commands: ", "Usage: ", "Example: ", "same room ID", "same topic", "receiving terminal"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			language := selectLanguage(func(key string) string { return tt.env[key] })
@@ -240,7 +240,18 @@ func TestLocalizedWalkthroughAndHelp(t *testing.T) {
 				{"quit", "quit", "quit"},
 			} {
 				want := tt.usage + command.usage + "\n" + tt.example + command.example
-				if got := language.helpText([]string{command.name}); got != want {
+				if command.name == "pub" {
+					want += "\n\n" + language.pubChecklist
+				}
+				got := language.helpText(parseLine("help " + command.name)[1:])
+				if command.name == "pub" {
+					for _, check := range []string{tt.room, tt.topic, tt.receiver, "sub <topic>"} {
+						if !strings.Contains(got, check) {
+							t.Errorf("help pub %q is missing %q", got, check)
+						}
+					}
+				}
+				if got != want {
 					t.Errorf("help %s = %q, want %q", command.name, got, want)
 				}
 				if _, ok := language.validateArgs(parseLine(command.example)); !ok {
