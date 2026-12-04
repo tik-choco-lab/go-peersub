@@ -82,6 +82,8 @@ func TestUnknownCommandText(t *testing.T) {
 		cmd, message string
 	}{
 		{"sbu", `Unknown command "sbu". Did you mean sub?`},
+		{"qiut", `Unknown command "qiut". Did you mean quit?`},
+		{"quiit", `Unknown command "quiit". Did you mean quit?`},
 		{"pbu", `Unknown command "pbu". Did you mean pub?`},
 		{"topic", `Unknown command "topic". Did you mean topics?`},
 		{"xyz", `Unknown command "xyz".`},

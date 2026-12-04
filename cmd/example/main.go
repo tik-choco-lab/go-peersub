@@ -68,7 +68,7 @@ func (language cliLanguage) unknownCommandText(cmd, suggestionPrefix string) str
 	var closest []string
 	bestDistance := maxDistance
 	target := strings.ToLower(cmd)
-	for _, candidate := range [...]string{"sub", "pub", "topics", "help", "exit"} {
+	for _, candidate := range [...]string{"sub", "pub", "topics", "help", "exit", "quit"} {
 		distance := editDistance(target, candidate)
 		if distance < bestDistance {
 			closest, bestDistance = closest[:0], distance
