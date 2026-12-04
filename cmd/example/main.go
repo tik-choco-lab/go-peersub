@@ -10,6 +10,16 @@ import (
 	"github.com/tik-choco-lab/go-peersub/pkg/peersub"
 )
 
+// parseLine splits an input line into a command and up to two arguments.
+// It returns nil for a blank or whitespace-only line.
+func parseLine(line string) []string {
+	line = strings.TrimSpace(line)
+	if line == "" {
+		return nil
+	}
+	return strings.SplitN(line, " ", 3)
+}
+
 func main() {
 	if len(os.Args) < 2 {
 		fmt.Fprintln(os.Stderr, "Usage: go run ./cmd/example <room-id>")
@@ -34,9 +44,9 @@ func main() {
 	scanner := bufio.NewScanner(os.Stdin)
 	fmt.Print("> ")
 	for scanner.Scan() {
-		line := scanner.Text()
-		parts := strings.SplitN(line, " ", 3)
-		if len(parts) == 0 {
+		parts := parseLine(scanner.Text())
+		if parts == nil {
+			fmt.Print("> ")
 			continue
 		}
 
