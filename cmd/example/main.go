@@ -63,7 +63,41 @@ func startupHintText() string {
 
 // unknownCommandText returns the message printed for an unrecognized command.
 func unknownCommandText(cmd string) string {
-	return fmt.Sprintf("Unknown command %q. Commands: %s", cmd, commandList)
+	const maxDistance = 2
+	closest, bestDistance := "", maxDistance+1
+	for _, candidate := range [...]string{"sub", "pub", "topics", "help", "exit"} {
+		if distance := editDistance(cmd, candidate); distance < bestDistance {
+			closest, bestDistance = candidate, distance
+		}
+	}
+	message := fmt.Sprintf("Unknown command %q.", cmd)
+	if closest != "" {
+		message += fmt.Sprintf(" Did you mean %s?", closest)
+	}
+	return message + " " + helpText()
+}
+
+// editDistance counts the fewest character insertions, deletions, or replacements.
+func editDistance(input, command string) int {
+	// Command names are ASCII. Keep one row of distances to their prefixes.
+	row := make([]int, len(command)+1)
+	for j := range row {
+		row[j] = j
+	}
+	for _, char := range input {
+		diagonal := row[0]
+		row[0]++
+		for j := 1; j < len(row); j++ {
+			cost := 0
+			if char != rune(command[j-1]) {
+				cost = 1
+			}
+			above := row[j]
+			row[j] = min(above+1, row[j-1]+1, diagonal+cost)
+			diagonal = above
+		}
+	}
+	return row[len(command)]
 }
 
 // validateArgs checks that a parsed command has the arguments it needs.
