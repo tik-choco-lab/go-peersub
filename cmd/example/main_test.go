@@ -7,9 +7,9 @@ import (
 )
 
 func TestSubscriptions(t *testing.T) {
-	topics := make(subscriptions)
-	if got := topics.listText(); got != "No active subscriptions" {
-		t.Errorf("empty list = %q", got)
+	topics := subscriptions{}
+	if got := topics.listText(); !strings.Contains(got, "sub <topic>") {
+		t.Errorf("empty list %q omits the subscribe command", got)
 	}
 
 	connectionErr := errors.New("connection refused")
