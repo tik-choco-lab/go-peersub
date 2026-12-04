@@ -13,6 +13,7 @@ import (
 )
 
 // parseLine splits an input line into a command and up to two arguments.
+// It lowercases the command and treats quit as an alias for exit.
 // The command and topic are separated by any run of whitespace; the rest of
 // the line after the topic is kept as-is as the message.
 // It returns nil for a blank or whitespace-only line.
@@ -30,6 +31,10 @@ func parseLine(line string) []string {
 	if rest != "" {
 		parts = append(parts, rest)
 	}
+	parts[0] = strings.ToLower(parts[0])
+	if parts[0] == "quit" {
+		parts[0] = "exit"
+	}
 	return parts
 }
 
@@ -44,7 +49,7 @@ func nextField(s string) (field, rest string) {
 }
 
 // commandList is the list of valid commands shown in help and error output.
-const commandList = "sub <topic>, pub <topic> <message>, topics, help, exit"
+const commandList = "sub <topic>, pub <topic> <message>, topics, help, exit, quit"
 
 // helpText returns the text printed by the help command.
 func helpText() string {
@@ -163,7 +168,7 @@ func main() {
 
 		cmd := parts[0]
 		switch cmd {
-		case "exit", "quit":
+		case "exit":
 			return
 		case "help":
 			fmt.Println(helpText())
