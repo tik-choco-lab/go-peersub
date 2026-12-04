@@ -61,6 +61,26 @@ func unknownCommandText(cmd string) string {
 	return fmt.Sprintf("Unknown command %q. Commands: %s", cmd, commandList)
 }
 
+// validateArgs checks that a parsed command has the arguments it needs.
+// It returns a usage line and false when required arguments are missing.
+// Commands without required arguments, and unknown commands, are always ok.
+func validateArgs(parts []string) (usage string, ok bool) {
+	if len(parts) == 0 {
+		return "", true
+	}
+	switch parts[0] {
+	case "sub":
+		if len(parts) < 2 || parts[1] == "" {
+			return "Usage: sub <topic>", false
+		}
+	case "pub":
+		if len(parts) < 3 || parts[1] == "" || parts[2] == "" {
+			return "Usage: pub <topic> <message>", false
+		}
+	}
+	return "", true
+}
+
 func publishResultText(topic string, err error) string {
 	if err != nil {
 		return fmt.Sprintf("Error: could not publish to %s: %v. Check your connection and retry the pub command.", topic, err)
@@ -135,6 +155,12 @@ func main() {
 			continue
 		}
 
+		if usage, ok := validateArgs(parts); !ok {
+			fmt.Println(usage)
+			fmt.Print("> ")
+			continue
+		}
+
 		cmd := parts[0]
 		switch cmd {
 		case "exit", "quit":
@@ -144,10 +170,6 @@ func main() {
 		case "topics":
 			fmt.Println(topics.listText())
 		case "sub":
-			if len(parts) < 2 || parts[1] == "" {
-				fmt.Println("Usage: sub <topic>")
-				continue
-			}
 			topic := parts[1]
 			fmt.Println(topics.subscribe(topic, func() error {
 				return client.Subscribe(topic, func(data []byte) {
@@ -155,10 +177,6 @@ func main() {
 				})
 			}))
 		case "pub":
-			if len(parts) < 3 || parts[1] == "" {
-				fmt.Println("Usage: pub <topic> <message>")
-				continue
-			}
 			topic := parts[1]
 			msg := parts[2]
 			err := client.Publish(topic, []byte(msg))

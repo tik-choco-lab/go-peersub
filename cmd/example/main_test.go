@@ -72,3 +72,27 @@ func TestResultText(t *testing.T) {
 		})
 	}
 }
+
+func TestValidateArgs(t *testing.T) {
+	tests := []struct {
+		line  string
+		usage string
+		ok    bool
+	}{
+		{"sub", "Usage: sub <topic>", false},
+		{"sub t", "", true},
+		{"pub", "Usage: pub <topic> <message>", false},
+		{"pub t", "Usage: pub <topic> <message>", false},
+		{"pub t   ", "Usage: pub <topic> <message>", false},
+		{"pub t hello world", "", true},
+		{"topics extra", "", true},
+		{"help", "", true},
+		{"bogus", "", true},
+	}
+	for _, tt := range tests {
+		usage, ok := validateArgs(parseLine(tt.line))
+		if usage != tt.usage || ok != tt.ok {
+			t.Errorf("validateArgs(%q) = (%q, %v), want (%q, %v)", tt.line, usage, ok, tt.usage, tt.ok)
+		}
+	}
+}
