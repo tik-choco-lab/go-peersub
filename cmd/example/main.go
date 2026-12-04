@@ -55,6 +55,20 @@ func unknownCommandText(cmd string) string {
 	return fmt.Sprintf("Unknown command %q. Commands: %s", cmd, commandList)
 }
 
+func publishResultText(topic string, err error) string {
+	if err != nil {
+		return fmt.Sprintf("Error: could not publish to %s: %v. Check your connection and retry the pub command.", topic, err)
+	}
+	return fmt.Sprintf("Published to %s", topic)
+}
+
+func subscribeResultText(topic string, err error) string {
+	if err != nil {
+		return fmt.Sprintf("Error: could not subscribe to %s: %v. Check your connection and retry with 'sub %s'.", topic, err, topic)
+	}
+	return fmt.Sprintf("Subscribed to %s", topic)
+}
+
 func main() {
 	if len(os.Args) < 2 {
 		fmt.Fprintln(os.Stderr, "Usage: go run ./cmd/example <room-id>")
@@ -72,9 +86,11 @@ func main() {
 	fmt.Printf("Joined room: %s\n", roomID)
 	fmt.Println("Type 'sub <topic>' to subscribe, 'pub <topic> <message>' to publish, 'help' for commands, or 'exit' to quit.")
 
-	client.Subscribe("chat", func(data []byte) {
+	if err := client.Subscribe("chat", func(data []byte) {
 		fmt.Printf("\r[CHAT] %s\n> ", string(data))
-	})
+	}); err != nil {
+		fmt.Println(subscribeResultText("chat", err))
+	}
 
 	scanner := bufio.NewScanner(os.Stdin)
 	fmt.Print("> ")
@@ -97,10 +113,10 @@ func main() {
 				continue
 			}
 			topic := parts[1]
-			client.Subscribe(topic, func(data []byte) {
+			err := client.Subscribe(topic, func(data []byte) {
 				fmt.Printf("\r[%s] %s\n> ", topic, string(data))
 			})
-			fmt.Printf("Subscribed to %s\n", topic)
+			fmt.Println(subscribeResultText(topic, err))
 		case "pub":
 			if len(parts) < 3 || parts[1] == "" {
 				fmt.Println("Usage: pub <topic> <message>")
@@ -108,7 +124,8 @@ func main() {
 			}
 			topic := parts[1]
 			msg := parts[2]
-			client.Publish(topic, []byte(msg))
+			err := client.Publish(topic, []byte(msg))
+			fmt.Println(publishResultText(topic, err))
 		default:
 			fmt.Println(unknownCommandText(cmd))
 		}

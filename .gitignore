@@ -20,3 +20,4 @@ logs/
 bin/
 ref/
 *_test.go
+!/cmd/example/main_test.go
