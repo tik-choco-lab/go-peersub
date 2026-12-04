@@ -2,9 +2,30 @@ package main
 
 import (
 	"errors"
+	"reflect"
 	"strings"
 	"testing"
 )
+
+func TestParseLineCommands(t *testing.T) {
+	tests := []struct {
+		line string
+		want []string
+	}{
+		{"SUB news", []string{"sub", "news"}},
+		{"Help", []string{"help"}},
+		{"quit", []string{"exit"}},
+		{"QUIT", []string{"exit"}},
+		{"pub News Hello", []string{"pub", "News", "Hello"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.line, func(t *testing.T) {
+			if got := parseLine(tt.line); !reflect.DeepEqual(got, tt.want) {
+				t.Errorf("parseLine(%q) = %q, want %q", tt.line, got, tt.want)
+			}
+		})
+	}
+}
 
 func TestSubscriptions(t *testing.T) {
 	topics := subscriptions{}
