@@ -69,7 +69,7 @@ func TestHelpText(t *testing.T) {
 		{"help xyz", `Unknown command "xyz". ` + fullList},
 	} {
 		t.Run(tt.line, func(t *testing.T) {
-			if got := helpText(parseLine(tt.line)[1:]); got != tt.want {
+			if got := english.helpText(parseLine(tt.line)[1:]); got != tt.want {
 				t.Errorf("help output = %q, want %q", got, tt.want)
 			}
 		})
@@ -86,14 +86,14 @@ func TestUnknownCommandText(t *testing.T) {
 		{"xyz", `Unknown command "xyz".`},
 	} {
 		want := tt.message + " Commands: " + commandList
-		if got := unknownCommandText(tt.cmd); got != want {
+		if got := english.unknownCommandText(tt.cmd, ""); got != want {
 			t.Errorf("unknownCommandText(%q) = %q, want %q", tt.cmd, got, want)
 		}
 	}
 }
 
 func TestStartupHintText(t *testing.T) {
-	hint := startupHintText()
+	hint := english.startupHintText()
 	for _, want := range []string{
 		"two terminals and start the CLI in both with the same room ID",
 		"In terminal 1, type 'sub news'",
@@ -147,9 +147,54 @@ func TestValidateArgs(t *testing.T) {
 		{"bogus", "", true},
 	}
 	for _, tt := range tests {
-		usage, ok := validateArgs(parseLine(tt.line))
+		usage, ok := english.validateArgs(parseLine(tt.line))
 		if usage != tt.usage || ok != tt.ok {
 			t.Errorf("validateArgs(%q) = (%q, %v), want (%q, %v)", tt.line, usage, ok, tt.usage, tt.ok)
 		}
+	}
+}
+
+func TestLocalizedWalkthroughAndHelp(t *testing.T) {
+	for _, tt := range []struct {
+		name           string
+		env            map[string]string
+		hint, commands string
+		usage, example string
+	}{
+		{"default", nil, "Open two terminals", "Commands: ", "Usage: ", "Example: "},
+		{"Japanese override", map[string]string{"PEERSUB_LANG": "ja", "LC_ALL": "zh_CN.UTF-8"}, "ターミナルを2つ開き", "コマンド: ", "使い方: ", "例: "},
+		{"Chinese locale", map[string]string{"LC_MESSAGES": "zh_CN.UTF-8", "LANG": "ja_JP.UTF-8"}, "打开两个终端", "命令: ", "用法: ", "示例: "},
+		{"Japanese locale", map[string]string{"LANG": "ja_JP.UTF-8"}, "ターミナルを2つ開き", "コマンド: ", "使い方: ", "例: "},
+		{"Chinese override", map[string]string{"PEERSUB_LANG": "zh-Hans"}, "打开两个终端", "命令: ", "用法: ", "示例: "},
+		{"unsupported override", map[string]string{"PEERSUB_LANG": "fr", "LANG": "ja"}, "Open two terminals", "Commands: ", "Usage: ", "Example: "},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			language := selectLanguage(func(key string) string { return tt.env[key] })
+			hint := language.startupHintText()
+			for _, want := range []string{tt.hint, "sub news", "pub news hello", "[news] hello"} {
+				if !strings.Contains(hint, want) {
+					t.Errorf("walkthrough %q is missing %q", hint, want)
+				}
+			}
+			if got, want := language.helpText(nil), tt.commands+commandList; got != want {
+				t.Errorf("command list = %q, want %q", got, want)
+			}
+			for _, command := range []struct{ name, usage, example string }{
+				{"sub", "sub <topic>", "sub news"},
+				{"pub", "pub <topic> <message>", "pub news hello"},
+				{"topics", "topics", "topics"},
+				{"help", "help [command]", "help pub"},
+				{"exit", "exit", "exit"},
+				{"quit", "quit", "quit"},
+			} {
+				want := tt.usage + command.usage + "\n" + tt.example + command.example
+				if got := language.helpText([]string{command.name}); got != want {
+					t.Errorf("help %s = %q, want %q", command.name, got, want)
+				}
+				if _, ok := language.validateArgs(parseLine(command.example)); !ok {
+					t.Errorf("example %q failed validation", command.example)
+				}
+			}
+		})
 	}
 }
