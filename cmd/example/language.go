@@ -6,12 +6,13 @@ import (
 )
 
 type cliLanguage struct {
-	walkthrough string
-	commands    string
-	usage       string
-	example     string
-	unknown     string
-	suggestion  string
+	walkthrough  string
+	pubChecklist string
+	commands     string
+	usage        string
+	example      string
+	unknown      string
+	suggestion   string
 }
 
 var english = cliLanguage{
@@ -20,6 +21,10 @@ In terminal 1, type '%s'.
 In terminal 2, type '%s'.
 Terminal 1 should show '[news] hello'.
 Type 'help' for all commands or 'exit' to quit.`,
+	pubChecklist: `If the message doesn't appear, check these before publishing again:
+- Both terminals are using the same room ID.
+- Both terminals are using the same topic.
+- You ran 'sub <topic>' in the receiving terminal.`,
 	commands:   "Commands: ",
 	usage:      "Usage: ",
 	example:    "Example: ",
@@ -33,6 +38,10 @@ var japanese = cliLanguage{
 2つ目のターミナルで「%s」と入力してください。
 1つ目のターミナルに「[news] hello」と表示されます。
 コマンド一覧を表示するには「help」、終了するには「exit」と入力してください。`,
+	pubChecklist: `メッセージが表示されない場合は、再送信する前に次の点を確認してください。
+- 両方のターミナルで同じルームIDを使っている。
+- 両方のターミナルで同じトピックを使っている。
+- 受信側のターミナルで「sub <topic>」を実行済みである。`,
 	commands:   "コマンド: ",
 	usage:      "使い方: ",
 	example:    "例: ",
@@ -46,6 +55,10 @@ var simplifiedChinese = cliLanguage{
 在第二个终端中输入“%s”。
 第一个终端应显示“[news] hello”。
 输入“help”查看所有命令，或输入“exit”退出。`,
+	pubChecklist: `如果没有看到消息，请在重新发布前确认以下几点：
+- 两个终端使用相同的房间 ID。
+- 两个终端使用相同的主题。
+- 接收端已运行“sub <topic>”。`,
 	commands:   "命令: ",
 	usage:      "用法: ",
 	example:    "示例: ",
@@ -83,8 +96,13 @@ func (language cliLanguage) helpText(args []string) string {
 	if len(args) == 0 {
 		return language.commands + commandList
 	}
-	if entry, ok := commandHelp[strings.ToLower(args[0])]; ok {
-		return language.usage + entry.usage + "\n" + language.example + entry.example
+	command := strings.ToLower(args[0])
+	if entry, ok := commandHelp[command]; ok {
+		help := language.usage + entry.usage + "\n" + language.example + entry.example
+		if command == "pub" {
+			help += "\n\n" + language.pubChecklist
+		}
+		return help
 	}
 	return language.unknownCommandText(args[0], "help ")
 }
