@@ -75,7 +75,11 @@ func helpText(args []string) string {
 
 // startupHintText returns the getting-started hint printed after joining a room.
 func startupHintText() string {
-	return "Try: sub news, then pub news hello (type 'help' for all commands, 'exit' to quit)"
+	return "Open two terminals and start the CLI in both with the same room ID.\n" +
+		"In terminal 1, type 'sub news'.\n" +
+		"In terminal 2, type 'pub news hello'.\n" +
+		"Terminal 1 should show '[news] hello'.\n" +
+		"Type 'help' for all commands or 'exit' to quit."
 }
 
 // unknownCommandText returns the message printed for an unrecognized command.
