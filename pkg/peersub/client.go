@@ -6,6 +6,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/gorilla/websocket"
+	"github.com/pion/webrtc/v3"
 )
 
 type Client struct {
@@ -58,6 +59,22 @@ func (c *Client) Subscribe(topic string, handler func(data []byte)) error {
 	defer c.mu.Unlock()
 	c.subs[topic] = append(c.subs[topic], handler)
 	return nil
+}
+
+// ConnectedPeerCount returns the number of distinct connected peers across topics.
+func (c *Client) ConnectedPeerCount() int {
+	c.mu.RLock()
+	defer c.mu.RUnlock()
+
+	connected := make(map[string]struct{})
+	for _, peers := range c.rooms {
+		for id, peer := range peers {
+			if peer.pc.ConnectionState() == webrtc.PeerConnectionStateConnected {
+				connected[id] = struct{}{}
+			}
+		}
+	}
+	return len(connected)
 }
 
 func (c *Client) maintenance() {

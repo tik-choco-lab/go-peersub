@@ -17,6 +17,7 @@ func TestParseLineCommands(t *testing.T) {
 		{"   ", nil},
 		{"SUB  news", []string{"sub", "news"}},
 		{"Help", []string{"help"}},
+		{"peers", []string{"peers"}},
 		{"quit", []string{"exit"}},
 		{"QUIT", []string{"exit"}},
 		{"pub News Hello", []string{"pub", "News", "Hello"}},
@@ -27,6 +28,23 @@ func TestParseLineCommands(t *testing.T) {
 		t.Run(tt.line, func(t *testing.T) {
 			if got := parseLine(tt.line); !reflect.DeepEqual(got, tt.want) {
 				t.Errorf("parseLine(%q) = %q, want %q", tt.line, got, tt.want)
+			}
+		})
+	}
+}
+
+func TestPeersResultText(t *testing.T) {
+	for _, tt := range []struct {
+		count int
+		want  string
+	}{
+		{0, "0 peers connected: start the second terminal in the same room, or see help pub"},
+		{1, "1 peer connected"},
+		{3, "3 peers connected"},
+	} {
+		t.Run(tt.want, func(t *testing.T) {
+			if got := peersResultText(func() int { return tt.count }); got != tt.want {
+				t.Errorf("peers output = %q, want %q", got, tt.want)
 			}
 		})
 	}
@@ -63,12 +81,13 @@ func TestSubscriptions(t *testing.T) {
 }
 
 func TestHelpText(t *testing.T) {
-	const fullList = "Commands: sub <topic>, pub <topic> <message>, topics, help, exit, quit"
+	const fullList = "Commands: sub <topic>, pub <topic> <message>, topics, peers, help, exit, quit"
 	for _, tt := range []struct {
 		line, want string
 	}{
 		{"help", fullList},
 		{"help sub", "Usage: sub <topic>\nExample: sub news"},
+		{"help pees", `Unknown command "pees". Did you mean help peers? ` + fullList},
 		{"help pbu", `Unknown command "pbu". Did you mean help pub? ` + fullList},
 		{"help ub", `Unknown command "ub". Did you mean help sub, help pub? ` + fullList},
 		{"help xyzzy", `Unknown command "xyzzy". ` + fullList},
@@ -235,6 +254,7 @@ func TestLocalizedWalkthroughAndHelp(t *testing.T) {
 				{"sub", "sub <topic>", "sub news"},
 				{"pub", "pub <topic> <message>", "pub news hello"},
 				{"topics", "topics", "topics"},
+				{"peers", "peers", "peers"},
 				{"help", "help [command]", "help pub"},
 				{"exit", "exit", "exit"},
 				{"quit", "quit", "quit"},
@@ -242,6 +262,8 @@ func TestLocalizedWalkthroughAndHelp(t *testing.T) {
 				want := tt.usage + command.usage + "\n" + tt.example + command.example
 				if command.name == "pub" {
 					want += "\n\n" + language.pubChecklist
+				} else if command.name == "peers" {
+					want += "\n\n" + language.peersHelp
 				}
 				got := language.helpText(parseLine("help " + command.name)[1:])
 				if command.name == "pub" {

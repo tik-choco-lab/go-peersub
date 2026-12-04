@@ -49,7 +49,7 @@ func nextField(s string) (field, rest string) {
 }
 
 // commandList is the list of valid commands shown in help and error output.
-const commandList = "sub <topic>, pub <topic> <message>, topics, help, exit, quit"
+const commandList = "sub <topic>, pub <topic> <message>, topics, peers, help, exit, quit"
 
 var commandHelp = map[string]struct {
 	usage   string
@@ -58,6 +58,7 @@ var commandHelp = map[string]struct {
 	"sub":    {"sub <topic>", "sub news"},
 	"pub":    {"pub <topic> <message>", "pub news hello"},
 	"topics": {"topics", "topics"},
+	"peers":  {"peers", "peers"},
 	"help":   {"help [command]", "help pub"},
 	"exit":   {"exit", "exit"},
 	"quit":   {"quit", "quit"},
@@ -68,7 +69,7 @@ func (language cliLanguage) unknownCommandText(cmd, suggestionPrefix string) str
 	var closest []string
 	bestDistance := maxDistance
 	target := strings.ToLower(cmd)
-	for _, candidate := range [...]string{"sub", "pub", "topics", "help", "exit", "quit"} {
+	for _, candidate := range [...]string{"sub", "pub", "topics", "peers", "help", "exit", "quit"} {
 		distance := editDistance(target, candidate)
 		if distance < bestDistance {
 			closest, bestDistance = closest[:0], distance
@@ -147,6 +148,17 @@ func subscribeResultText(topic string, err error) string {
 	return fmt.Sprintf("Subscribed to %s", topic)
 }
 
+func peersResultText(peerCount func() int) string {
+	switch count := peerCount(); count {
+	case 0:
+		return "0 peers connected: start the second terminal in the same room, or see help pub"
+	case 1:
+		return "1 peer connected"
+	default:
+		return fmt.Sprintf("%d peers connected", count)
+	}
+}
+
 type subscriptions map[string]struct{}
 
 func (topics subscriptions) subscribe(topic string, register func() error) string {
@@ -222,6 +234,8 @@ func main() {
 			fmt.Println(language.helpText(parts[1:]))
 		case "topics":
 			fmt.Println(topics.listText())
+		case "peers":
+			fmt.Println(peersResultText(client.ConnectedPeerCount))
 		case "sub":
 			topic := parts[1]
 			fmt.Println(topics.subscribe(topic, func() error {
