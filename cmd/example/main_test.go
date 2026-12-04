@@ -42,6 +42,15 @@ func TestHelpTextIncludesTopics(t *testing.T) {
 	}
 }
 
+func TestStartupHintText(t *testing.T) {
+	hint := startupHintText()
+	for _, want := range []string{"sub news", "pub news hello", "help", "exit"} {
+		if !strings.Contains(hint, want) {
+			t.Errorf("startup hint %q does not contain %q", hint, want)
+		}
+	}
+}
+
 func TestResultText(t *testing.T) {
 	connectionErr := errors.New("connection refused")
 	tests := []struct {

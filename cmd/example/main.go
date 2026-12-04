@@ -51,6 +51,11 @@ func helpText() string {
 	return "Commands: " + commandList
 }
 
+// startupHintText returns the getting-started hint printed after joining a room.
+func startupHintText() string {
+	return "Try: sub news, then pub news hello (type 'help' for all commands, 'exit' to quit)"
+}
+
 // unknownCommandText returns the message printed for an unrecognized command.
 func unknownCommandText(cmd string) string {
 	return fmt.Sprintf("Unknown command %q. Commands: %s", cmd, commandList)
@@ -110,7 +115,7 @@ func main() {
 	defer client.Close()
 
 	fmt.Printf("Joined room: %s\n", roomID)
-	fmt.Println("Type 'sub <topic>' to subscribe, 'pub <topic> <message>' to publish, 'help' for commands, or 'exit' to quit.")
+	fmt.Println(startupHintText())
 
 	topics := make(subscriptions)
 	if err := client.Subscribe("chat", func(data []byte) {
