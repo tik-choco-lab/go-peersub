@@ -8,6 +8,7 @@ import (
 type cliLanguage struct {
 	walkthrough  string
 	pubChecklist string
+	peersHelp    string
 	commands     string
 	usage        string
 	example      string
@@ -25,6 +26,7 @@ Type 'help' for all commands or 'exit' to quit.`,
 - Both terminals are using the same room ID.
 - Both terminals are using the same topic.
 - You ran 'sub <topic>' in the receiving terminal.`,
+	peersHelp:  "Show how many peers are connected.",
 	commands:   "Commands: ",
 	usage:      "Usage: ",
 	example:    "Example: ",
@@ -42,6 +44,7 @@ var japanese = cliLanguage{
 - 両方のターミナルで同じルームIDを使っている。
 - 両方のターミナルで同じトピックを使っている。
 - 受信側のターミナルで「sub <topic>」を実行済みである。`,
+	peersHelp:  "接続中のピアの数を表示します。",
 	commands:   "コマンド: ",
 	usage:      "使い方: ",
 	example:    "例: ",
@@ -59,6 +62,7 @@ var simplifiedChinese = cliLanguage{
 - 两个终端使用相同的房间 ID。
 - 两个终端使用相同的主题。
 - 接收端已运行“sub <topic>”。`,
+	peersHelp:  "显示已连接的对等端数量。",
 	commands:   "命令: ",
 	usage:      "用法: ",
 	example:    "示例: ",
@@ -99,8 +103,11 @@ func (language cliLanguage) helpText(args []string) string {
 	command := strings.ToLower(args[0])
 	if entry, ok := commandHelp[command]; ok {
 		help := language.usage + entry.usage + "\n" + language.example + entry.example
-		if command == "pub" {
+		switch command {
+		case "pub":
 			help += "\n\n" + language.pubChecklist
+		case "peers":
+			help += "\n\n" + language.peersHelp
 		}
 		return help
 	}
