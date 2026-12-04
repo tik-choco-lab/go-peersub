@@ -67,11 +67,36 @@ func TestHelpText(t *testing.T) {
 		{"help sub", "Usage: sub <topic>\nExample: sub news"},
 		{"help pbu", `Unknown command "pbu". Did you mean help pub? ` + fullList},
 		{"help ub", `Unknown command "ub". Did you mean help sub, help pub? ` + fullList},
-		{"help xyz", `Unknown command "xyz". ` + fullList},
+		{"help xyzzy", `Unknown command "xyzzy". ` + fullList},
 	} {
 		t.Run(tt.line, func(t *testing.T) {
 			if got := english.helpText(parseLine(tt.line)[1:]); got != tt.want {
 				t.Errorf("help output = %q, want %q", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestLocalizedHelpSuggestions(t *testing.T) {
+	for _, tt := range []struct {
+		name     string
+		language cliLanguage
+		typo     string
+		unknown  string
+	}{
+		{"Japanese", japanese, `不明なコマンド "pbu" です。「help pub」のことですか？`, `不明なコマンド "xyzzy" です。`},
+		{"Simplified Chinese", simplifiedChinese, `未知命令 "pbu"。你是想输入“help pub”吗？`, `未知命令 "xyzzy"。`},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			commandListSuffix := " " + tt.language.commands + commandList
+			for _, command := range []struct{ line, message string }{
+				{"help pbu", tt.typo},
+				{"help xyzzy", tt.unknown},
+			} {
+				want := command.message + commandListSuffix
+				if got := tt.language.helpText(parseLine(command.line)[1:]); got != want {
+					t.Errorf("%s = %q, want %q", command.line, got, want)
+				}
 			}
 		})
 	}
