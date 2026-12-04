@@ -93,7 +93,14 @@ func TestUnknownCommandText(t *testing.T) {
 
 func TestStartupHintText(t *testing.T) {
 	hint := startupHintText()
-	for _, want := range []string{"sub news", "pub news hello", "help", "exit"} {
+	for _, want := range []string{
+		"two terminals and start the CLI in both with the same room ID",
+		"In terminal 1, type 'sub news'",
+		"In terminal 2, type 'pub news hello'",
+		"Terminal 1 should show '[news] hello'",
+		"help",
+		"exit",
+	} {
 		if !strings.Contains(hint, want) {
 			t.Errorf("startup hint %q does not contain %q", hint, want)
 		}
