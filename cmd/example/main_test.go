@@ -63,6 +63,22 @@ func TestHelpTextIncludesTopics(t *testing.T) {
 	}
 }
 
+func TestUnknownCommandText(t *testing.T) {
+	for _, tt := range []struct {
+		cmd, message string
+	}{
+		{"sbu", `Unknown command "sbu". Did you mean sub?`},
+		{"pbu", `Unknown command "pbu". Did you mean pub?`},
+		{"topic", `Unknown command "topic". Did you mean topics?`},
+		{"xyz", `Unknown command "xyz".`},
+	} {
+		want := tt.message + " Commands: " + commandList
+		if got := unknownCommandText(tt.cmd); got != want {
+			t.Errorf("unknownCommandText(%q) = %q, want %q", tt.cmd, got, want)
+		}
+	}
+}
+
 func TestStartupHintText(t *testing.T) {
 	hint := startupHintText()
 	for _, want := range []string{"sub news", "pub news hello", "help", "exit"} {
